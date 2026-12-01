@@ -1,0 +1,20 @@
+name = "family-assets"
+main = "src/worker/index.ts"
+compatibility_date = "2025-02-01"
+
+[assets]
+directory = "./dist/client"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# 执行 `npx wrangler d1 create family-assets-db` 后，将返回的 database_id 替换到下方
+[[d1_databases]]
+binding = "DB"
+database_name = "family-assets-db"
+database_id = "ad5572e4-f396-4710-b6f4-9e706a2e09a9"
+
+# 绑定自定义域名时取消注释并替换为你的二级域名（如 asset.example.com）
+# routes = [
+#   { pattern = "asset.ypf.de5.net", custom_domain = true }
+# ]

@@ -1,0 +1,2 @@
+# 本地开发口令（不会提交到 git）；线上请使用 `npx wrangler secret put APP_PASSCODE`
+APP_PASSCODE=123456

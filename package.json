@@ -1,0 +1,35 @@
+{
+  "name": "family-assets",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:client": "vite",
+    "dev": "vite build && wrangler dev",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "db:migrate:local": "wrangler d1 execute family-assets-db --local --file=./migrations/0001_init.sql",
+    "db:seed:local": "wrangler d1 execute family-assets-db --local --file=./migrations/0002_seed_feishu.sql",
+    "db:migrate:remote": "wrangler d1 execute family-assets-db --remote --file=./migrations/0001_init.sql",
+    "db:seed:remote": "wrangler d1 execute family-assets-db --remote --file=./migrations/0002_seed_feishu.sql",
+    "deploy": "vite build && wrangler deploy"
+  },
+  "dependencies": {
+    "echarts": "^5.6.0",
+    "hono": "^4.7.4",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/react": "^19.0.6",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.1",
+    "wrangler": "^4.2.0"
+  }
+}
