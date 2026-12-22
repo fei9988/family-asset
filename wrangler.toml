@@ -14,6 +14,10 @@ binding = "DB"
 database_name = "family-assets-db"
 database_id = "ad5572e4-f396-4710-b6f4-9e706a2e09a9"
 
+# 每月 10 日 09:00（北京时间）自动同步数据到坚果云
+[triggers]
+crons = ["0 1 10 * *"]
+
 # 绑定自定义域名时取消注释并替换为你的二级域名（如 asset.example.com）
 # routes = [
 #   { pattern = "asset.ypf.de5.net", custom_domain = true }

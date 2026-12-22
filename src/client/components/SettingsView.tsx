@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { Download, Plus, Save, Trash2 } from 'lucide-react';
-import type { MetaData } from '../../shared/types';
+import { useEffect, useState, type FormEvent } from 'react';
+import { CloudUpload, Download, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import type { MetaData, SyncState } from '../../shared/types';
 import { api, ApiError } from '../api';
 
 interface SettingsViewProps {
@@ -10,6 +10,12 @@ interface SettingsViewProps {
 
 const PRESET_COLORS = ['#2563eb', '#f97316', '#10b981', '#7c3aed', '#0284c7', '#dc2626', '#f59e0b', '#0d9488'];
 const ACCOUNT_CATEGORIES = ['银行', '公积金', '移动支付', '证券基金', '定期理财', '负债', '其他'];
+
+function formatSyncTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString('zh-CN', { hour12: false });
+}
 
 export function SettingsView({ meta, onChanged }: SettingsViewProps) {
   const [title, setTitle] = useState(meta.settings.title);
@@ -25,6 +31,35 @@ export function SettingsView({ meta, onChanged }: SettingsViewProps) {
 
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+
+  const [syncState, setSyncState] = useState<SyncState | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
+
+  useEffect(() => {
+    api
+      .getSyncStatus()
+      .then((res) => setSyncState(res.state))
+      .catch(() => setSyncState(null));
+  }, []);
+
+  async function runSync() {
+    setSyncing(true);
+    setSyncError('');
+    try {
+      const res = await api.syncNow();
+      setSyncState(res.state);
+      if (res.state.lastSyncStatus === 'success') {
+        flash('已同步到坚果云');
+      } else {
+        setSyncError(res.state.lastSyncMessage ?? '同步失败');
+      }
+    } catch (err) {
+      setSyncError(err instanceof ApiError ? err.message : '同步失败');
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   function flash(msg: string) {
     setError('');
@@ -126,6 +161,64 @@ export function SettingsView({ meta, onChanged }: SettingsViewProps) {
           {error}
         </div>
       )}
+
+      {/* 坚果云同步 */}
+      <div className="sheet p-5 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">坚果云自动备份</h2>
+            <p className="text-xs text-ink-faint mt-0.5">
+              每月 10 日 09:00 自动备份，也可随时手动同步；始终覆盖同一份文件，只保留最新数据
+            </p>
+          </div>
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full ${
+              syncState?.configured
+                ? 'bg-celadon-mist text-celadon-deep'
+                : 'bg-cinnabar-mist text-cinnabar'
+            }`}
+          >
+            {syncState ? (syncState.configured ? '已配置' : '未配置') : '检查中'}
+          </span>
+        </div>
+
+        <div className="text-xs text-ink-soft space-y-1">
+          <div>备份目录：{syncState?.dir ?? '—'}</div>
+          <div>
+            上次同步：
+            {syncState?.lastSyncAt
+              ? `${formatSyncTime(syncState.lastSyncAt)}（${
+                  syncState.lastSyncStatus === 'success' ? '成功' : '失败'
+                }${syncState.lastSyncTrigger === 'cron' ? '，自动' : '，手动'}）`
+              : '暂无记录'}
+          </div>
+          {syncState?.lastSyncMessage && (
+            <div className="text-ink-faint break-all">{syncState.lastSyncMessage}</div>
+          )}
+        </div>
+
+        {syncError && <div className="text-xs text-cinnabar break-all">{syncError}</div>}
+
+        <button
+          type="button"
+          onClick={runSync}
+          disabled={syncing}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-ink hover:bg-celadon-deep disabled:opacity-60 text-sheet text-sm font-medium transition cursor-pointer"
+        >
+          {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudUpload className="w-4 h-4" />}
+          {syncing ? '同步中...' : '立即同步到坚果云'}
+        </button>
+
+        {syncState && !syncState.configured && (
+          <p className="text-xs text-ink-faint leading-relaxed">
+            首次使用需配置账号：执行
+            <code className="mx-1 px-1 rounded bg-sheet-deep text-ink-soft">npx wrangler secret put JIANGUOYUN_USERNAME</code>
+            与
+            <code className="mx-1 px-1 rounded bg-sheet-deep text-ink-soft">npx wrangler secret put JIANGUOYUN_PASSWORD</code>
+            （密码填坚果云「应用密码」），改完重新 deploy 生效。
+          </p>
+        )}
+      </div>
 
       {/* 目标与基础配置 */}
       <form

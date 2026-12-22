@@ -1,4 +1,4 @@
-import type { DashboardData, MetaData, Snapshot, SnapshotPayload } from '../shared/types';
+import type { DashboardData, MetaData, Snapshot, SnapshotPayload, SyncState } from '../shared/types';
 
 export class ApiError extends Error {
   status: number;
@@ -89,4 +89,7 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  getSyncStatus: () => request<{ state: SyncState }>('/api/sync/status'),
+  syncNow: () => request<{ state: SyncState }>('/api/sync', { method: 'POST' }),
 };

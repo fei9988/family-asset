@@ -75,6 +75,20 @@ export interface MetaData {
   settings: AppSettings;
 }
 
+export type SyncTrigger = 'manual' | 'cron';
+
+export interface SyncState {
+  /** 服务端是否已配置坚果云账号 */
+  configured: boolean;
+  /** 坚果云上的备份目录 */
+  dir: string;
+  lastSyncAt: string | null;
+  lastSyncStatus: 'success' | 'error' | null;
+  lastSyncMessage: string | null;
+  lastSyncFiles: string[];
+  lastSyncTrigger: SyncTrigger | null;
+}
+
 export interface SnapshotPayload {
   memberId: number;
   snapshotDate: string;

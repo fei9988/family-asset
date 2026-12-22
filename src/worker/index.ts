@@ -17,8 +17,10 @@ import {
   listSnapshots,
   updateSnapshot,
 } from './db';
+import { buildCsvExport, buildJsonExport, exportDateTag, loadExportSource } from './export';
+import { readSyncState, syncToJianguoyun, type JianguoyunEnv } from './jianguoyun';
 
-export interface Env {
+export interface Env extends JianguoyunEnv {
   DB: D1Database;
   ASSETS: Fetcher;
   APP_PASSCODE?: string;
@@ -37,14 +39,6 @@ function getConfiguredPasscode(env: Env): string {
 
 function validateDate(date: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(date);
-}
-
-function csvCell(val: string | number): string {
-  const str = String(val ?? '');
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
 }
 
 // 鉴权接口（无需登录态）
@@ -303,16 +297,11 @@ app.put('/api/settings', async (c) => {
 // 全量备份导出（JSON / CSV）
 app.get('/api/export', async (c) => {
   const format = c.req.query('format') === 'csv' ? 'csv' : 'json';
-  const [meta, snapshots] = await Promise.all([getMeta(c.env.DB), listSnapshots(c.env.DB)]);
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const source = await loadExportSource(c.env.DB);
+  const dateTag = exportDateTag();
 
   if (format === 'json') {
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      ...meta,
-      snapshots,
-    };
-    return new Response(JSON.stringify(payload, null, 2), {
+    return new Response(buildJsonExport(source), {
       headers: {
         'Content-Type': 'application/json; charset=UTF-8',
         'Content-Disposition': `attachment; filename="family-assets-${dateTag}.json"`,
@@ -320,22 +309,7 @@ app.get('/api/export', async (c) => {
     });
   }
 
-  const header = ['记录编号', '时间', '成员', '记录状态', '成员总资产', ...meta.accounts.map((a) => a.name), '备注'];
-  const lines = [header.map(csvCell).join(',')];
-  for (const s of snapshots) {
-    const row = [
-      s.id,
-      s.snapshotDate,
-      s.memberName,
-      s.isLatest ? '最新' : '历史',
-      s.totalAmount.toFixed(2),
-      ...meta.accounts.map((a) => (s.items[a.id] !== undefined ? s.items[a.id].toFixed(2) : '')),
-      s.note,
-    ];
-    lines.push(row.map(csvCell).join(','));
-  }
-
-  return new Response('\uFEFF' + lines.join('\r\n'), {
+  return new Response(buildCsvExport(source), {
     headers: {
       'Content-Type': 'text/csv; charset=UTF-8',
       'Content-Disposition': `attachment; filename="family-assets-${dateTag}.csv"`,
@@ -343,9 +317,26 @@ app.get('/api/export', async (c) => {
   });
 });
 
+// 坚果云同步状态 / 手动触发
+app.get('/api/sync/status', async (c) => {
+  const state = await readSyncState(c.env);
+  return c.json({ state });
+});
+
+app.post('/api/sync', async (c) => {
+  const state = await syncToJianguoyun(c.env, 'manual');
+  return c.json({ state });
+});
+
 app.all('/api/*', (c) => c.json({ error: '接口不存在' }, 404));
 
 // 非 /api 请求回落给静态前端资源
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // 每月 10 日 01:00 UTC（北京时间 09:00）自动备份到坚果云
+  scheduled: (_controller, env, ctx) => {
+    ctx.waitUntil(syncToJianguoyun(env, 'cron'));
+  },
+} satisfies ExportedHandler<Env>;

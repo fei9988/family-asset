@@ -1,2 +1,10 @@
 # 本地开发口令（不会提交到 git）；线上请使用 `npx wrangler secret put APP_PASSCODE`
 APP_PASSCODE=123456
+
+# 坚果云 WebDAV 账号（线上请用 `npx wrangler secret put JIANGUOYUN_USERNAME`）
+# 注意：密码必须是坚果云「应用密码」（设置 → 安全选项 → 添加应用密码），不是网页登录密码
+JIANGUOYUN_USERNAME=your@email.com
+JIANGUOYUN_PASSWORD=your-app-password
+
+# 备份目录（可选，默认「家庭资产备份」）
+JIANGUOYUN_DIR=家庭资产备份
